@@ -1,5 +1,5 @@
 // Guarda os arquivos do app no aparelho para abrir sem internet. Troque a versão a cada atualização.
-const CACHE = "ponto-e-ganhos-v1";
+const CACHE = "ponto-e-ganhos-v2";
 const FILES = ["./", "index.html", "styles.css", "core.js", "excel.js", "app.js", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "vendor/exceljs.min.js"];
 

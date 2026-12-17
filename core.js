@@ -75,10 +75,13 @@
     s.doctors = Array.isArray(s.doctors) ? s.doctors.filter(d => d && d.id && typeof d.name === "string") : [];
     s.sessions = Array.isArray(s.sessions) ? s.sessions.filter(x => x && x.id && Number.isFinite(x.start) && Number.isFinite(x.end)) : [];
     if (!Number.isInteger(s.rateCents) || s.rateCents < 0) s.rateCents = 5000;
+    // Cada médico tem o seu valor da hora; quem veio de antes recebe o valor geral de então.
+    for (const d of s.doctors) if (!Number.isInteger(d.rateCents) || d.rateCents < 0) d.rateCents = s.rateCents;
     if (s.running && !(Number.isFinite(s.running.start) && s.running.doctorId)) s.running = null;
     return s;
   }
 
+  const doctorRate = (state, id) => { const d = state.doctors.find(x => x.id === id); return d && Number.isInteger(d.rateCents) ? d.rateCents : state.rateCents; };
   const doctorName = (state, id) => (state.doctors.find(d => d.id === id) || { name: "Médico removido" }).name;
   const activeDoctors = state => state.doctors.filter(d => !d.archived).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
@@ -110,13 +113,14 @@
       ms += t; cents += c;
       if (!days.has(k)) days.set(k, { key: k, start: s.start, ms: 0, cents: 0, sessions: [] });
       const d = days.get(k); d.ms += t; d.cents += c; d.sessions.push(s);
-      if (!byDoctor.has(s.doctorId)) byDoctor.set(s.doctorId, { doctorId: s.doctorId, name: doctorName(state, s.doctorId), ms: 0, cents: 0, count: 0 });
-      const b = byDoctor.get(s.doctorId); b.ms += t; b.cents += c; b.count++;
+      if (!byDoctor.has(s.doctorId)) byDoctor.set(s.doctorId, { doctorId: s.doctorId, name: doctorName(state, s.doctorId), ms: 0, cents: 0, count: 0, rates: new Set() });
+      const b = byDoctor.get(s.doctorId); b.ms += t; b.cents += c; b.count++; b.rates.add(s.rateCents);
     }
     return {
       y, m, title: monthTitle(y, m), sessions: list, ms, cents,
       days: [...days.values()],
-      doctors: [...byDoctor.values()].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name, "pt-BR")),
+      // rateCents: o valor da hora do mês, ou null quando as sessões usaram valores diferentes
+      doctors: [...byDoctor.values()].map(b => Object.assign(b, { rateCents: b.rates.size === 1 ? [...b.rates][0] : null })).sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name, "pt-BR")),
     };
   }
 
@@ -134,7 +138,7 @@
   const api = {
     HOUR, DAY, MONTHS, WEEKDAYS, WEEKDAYS_SHORT,
     formatMoney, parseMoney, centsToInput, durationText, clockText, timeText, dayKey, dateText, dayTitle, monthTitle, monthStart,
-    toLocalInput, fromLocalInput, sessionMs, sessionCents, newId, checkSession, emptyState, normalize, doctorName, activeDoctors,
+    toLocalInput, fromLocalInput, sessionMs, sessionCents, newId, checkSession, emptyState, normalize, doctorName, doctorRate, activeDoctors,
     stopRunning, monthSessions, monthReport, sheetRows,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

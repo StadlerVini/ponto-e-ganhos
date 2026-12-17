@@ -5,7 +5,7 @@
   "use strict";
 
   const PINK = "FFC2306B", PINK_SOFT = "FFFDEEF4", LINE = "FFF2CADA", INK = "FF3A0F22", WHITE = "FFFFFFFF";
-  const MONEY = '"R$" #,##0.00', HOURS = "[h]:mm", DATE = "dd/mm/yyyy", TIME = "hh:mm", DATETIME = "dd/mm hh:mm";
+  const MONEY = '"R$" #,##0.00', HOURS = "[h]:mm", DATE = "dd/mm/yyyy", STAMP = "dd/mm/yyyy hh:mm";
 
   // O Excel não tem fuso: grava a hora local como se fosse UTC, para ler 08:00 como 08:00.
   const asExcel = ms => { const d = new Date(ms); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds())); };
@@ -13,11 +13,11 @@
   const border = { top: { style: "thin", color: { argb: LINE } }, bottom: { style: "thin", color: { argb: LINE } }, left: { style: "thin", color: { argb: LINE } }, right: { style: "thin", color: { argb: LINE } } };
 
   function header(row) {
-    row.height = 22;
+    row.height = 34;
     row.eachCell(c => {
       c.font = { bold: true, color: { argb: WHITE } };
       c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK } };
-      c.alignment = { vertical: "middle", horizontal: "center" };
+      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
       c.border = border;
     });
   }
@@ -57,44 +57,47 @@
 
     // 1. Resumo por médico
     const r = wb.addWorksheet("Resumo", { views: [{ showGridLines: false }] });
-    r.columns = [{ width: 34 }, { width: 12 }, { width: 14 }, { width: 18 }];
-    titleBlock(r, title, [who, generated], 4);
-    r.getRow(5).values = ["Médico", "Sessões", "Horas", "Valor"];
+    r.columns = [{ width: 34 }, { width: 11 }, { width: 12 }, { width: 18 }, { width: 18 }];
+    titleBlock(r, title, [who, generated], 5);
+    r.getRow(5).values = ["Médico", "Sessões", "Horas", "Valor de referência (R$/hora)", "Valor"];
     header(r.getRow(5));
     report.doctors.forEach((d, i) => {
-      const row = r.addRow([d.name, d.count, d.ms / Core.DAY, d.cents / 100]);
-      row.getCell(3).numFmt = HOURS; row.getCell(4).numFmt = MONEY; row.getCell(2).alignment = { horizontal: "center" };
+      // valor de referência: o valor da hora das sessões do mês, ou "vários" se mudou no meio do mês
+      const row = r.addRow([d.name, d.count, d.ms / Core.DAY, d.rateCents === null ? "vários" : d.rateCents / 100, d.cents / 100]);
+      row.getCell(3).numFmt = HOURS; row.getCell(4).numFmt = MONEY; row.getCell(5).numFmt = MONEY;
+      [2, 3].forEach(k => { row.getCell(k).alignment = { horizontal: "center" }; });
+      if (d.rateCents === null) row.getCell(4).alignment = { horizontal: "right" };
       body(row, i % 2 === 1);
     });
-    if (!report.doctors.length) body(r.addRow(["Nenhuma sessão neste mês", 0, 0, 0]), false);
+    if (!report.doctors.length) body(r.addRow(["Nenhuma sessão neste mês", 0, 0, null, 0]), false);
     const first = 6, last = r.rowCount;
     const tr = r.addRow(["Total do mês",
       { formula: `SUM(B${first}:B${last})`, result: report.sessions.length },
       { formula: `SUM(C${first}:C${last})`, result: report.ms / Core.DAY },
-      { formula: `SUM(D${first}:D${last})`, result: report.cents / 100 }]);
-    tr.getCell(2).alignment = { horizontal: "center" }; tr.getCell(3).numFmt = HOURS; tr.getCell(4).numFmt = MONEY;
+      null,
+      { formula: `SUM(E${first}:E${last})`, result: report.cents / 100 }]);
+    [2, 3].forEach(k => { tr.getCell(k).alignment = { horizontal: "center" }; }); tr.getCell(3).numFmt = HOURS; tr.getCell(5).numFmt = MONEY;
     totals(tr);
     r.getRow(5).getCell(1).alignment = { horizontal: "left", vertical: "middle" };
 
     // 2. Todas as sessões
     const s = wb.addWorksheet("Sessões", { views: [{ state: "frozen", ySplit: 1 }] });
     s.columns = [
-      { header: "Data", width: 12 }, { header: "Dia", width: 7 }, { header: "Médico", width: 30 }, { header: "Início", width: 9 },
-      { header: "Fim", width: 13 }, { header: "Horas", width: 9 }, { header: "Valor da hora", width: 15 }, { header: "Valor", width: 15 },
+      { header: "Entrada (data e hora)", width: 18 }, { header: "Saída (data e hora)", width: 18 }, { header: "Dia", width: 7 },
+      { header: "Médico", width: 28 }, { header: "Horas", width: 9 }, { header: "Valor de referência (R$/hora)", width: 16 }, { header: "Valor", width: 15 },
     ];
     header(s.getRow(1));
     rows.forEach((x, i) => {
-      const row = s.addRow([asExcelDay(x.date), x.weekday, x.doctor, asExcel(x.start), asExcel(x.end), x.hours, x.rate, x.value]);
-      row.getCell(1).numFmt = DATE; row.getCell(4).numFmt = TIME;
-      row.getCell(5).numFmt = Core.dayKey(x.start) === Core.dayKey(x.end) ? TIME : DATETIME;
-      row.getCell(6).numFmt = HOURS; row.getCell(7).numFmt = MONEY; row.getCell(8).numFmt = MONEY;
-      [1, 2, 4, 5, 6].forEach(k => { row.getCell(k).alignment = { horizontal: "center" }; });
+      const row = s.addRow([asExcel(x.start), asExcel(x.end), x.weekday, x.doctor, x.hours, x.rate, x.value]);
+      row.getCell(1).numFmt = STAMP; row.getCell(2).numFmt = STAMP;
+      row.getCell(5).numFmt = HOURS; row.getCell(6).numFmt = MONEY; row.getCell(7).numFmt = MONEY;
+      [1, 2, 3, 5].forEach(k => { row.getCell(k).alignment = { horizontal: "center" }; });
       body(row, i % 2 === 1);
     });
-    if (rows.length) s.autoFilter = { from: "A1", to: { row: rows.length + 1, column: 8 } };
+    if (rows.length) s.autoFilter = { from: "A1", to: { row: rows.length + 1, column: 7 } };
     const sl = Math.max(2, s.rowCount);
-    const st = s.addRow(["Total", null, null, null, null, { formula: `SUM(F2:F${sl})`, result: report.ms / Core.DAY }, null, { formula: `SUM(H2:H${sl})`, result: report.cents / 100 }]);
-    st.getCell(6).numFmt = HOURS; st.getCell(8).numFmt = MONEY; st.getCell(6).alignment = { horizontal: "center" };
+    const st = s.addRow(["Total", null, null, null, { formula: `SUM(E2:E${sl})`, result: report.ms / Core.DAY }, null, { formula: `SUM(G2:G${sl})`, result: report.cents / 100 }]);
+    st.getCell(5).numFmt = HOURS; st.getCell(7).numFmt = MONEY; st.getCell(5).alignment = { horizontal: "center" };
     totals(st);
 
     // 3. Por dia

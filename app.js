@@ -85,6 +85,7 @@
       <section class="card">
         <label class="field-label" for="doctor-now">Trabalhando para</label>
         ${docs.length || on ? doctorSelect("doctor-now", current) : `<button class="btn btn-wide" data-act="new-doctor">${icon.plus} Cadastrar médico</button>`}
+        ${current ? `<p class="note">${C.formatMoney(on ? (state.running.rateCents ?? C.doctorRate(state, current)) : C.doctorRate(state, current))} por hora</p>` : ""}
       </section>
       <section class="card clock ${on ? "on" : ""}">
         <p class="status"><span class="dot"></span>${on ? "Trabalhando agora" : "Parado"}</p>
@@ -141,14 +142,15 @@
     return `
       <header class="top"><p class="eyebrow">Para quem você trabalha</p><h1>Médicos</h1></header>
       <form class="card" data-form="add-doctor">
-        <label class="field-label" for="doctor-name">Cadastrar médico</label>
-        <div class="field-row"><input class="input" id="doctor-name" placeholder="Nome, ex.: Dra. Ana Souza" maxlength="60" autocomplete="off" autocapitalize="words">
-        <button class="btn btn-primary" style="flex:0 0 auto" type="submit">Adicionar</button></div>
+        <b>Cadastrar médico</b>
+        <div class="field" style="margin-top:12px"><label class="field-label" for="doctor-name">Nome</label><input class="input" id="doctor-name" placeholder="Ex.: Dra. Ana Souza" maxlength="60" autocomplete="off" autocapitalize="words"></div>
+        <div class="field-row"><div><label class="field-label" for="doctor-rate">Valor da hora (R$)</label><input class="input num" id="doctor-rate" inputmode="decimal" value="${C.centsToInput(state.rateCents)}" autocomplete="off"></div>
+        <button class="btn btn-primary" style="flex:0 0 auto;align-self:flex-end" type="submit">Adicionar</button></div>
       </form>
       <div class="list">${active.length ? active.map(x => { const m = of(x.id); return `
         <div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
-          <div class="meta">Este mês: ${m ? C.durationText(m.ms) + " · " + C.formatMoney(m.cents) : "nenhuma sessão"}</div></div>
-          <button class="icon-btn" data-act="rename-doctor" data-id="${x.id}" aria-label="Renomear ${esc(x.name)}">${icon.edit}</button></div>`; }).join("")
+          <div class="meta"><b>${C.formatMoney(x.rateCents)}/h</b> · este mês: ${m ? C.durationText(m.ms) + " · " + C.formatMoney(m.cents) : "nenhuma sessão"}</div></div>
+          <button class="icon-btn" data-act="rename-doctor" data-id="${x.id}" aria-label="Editar ${esc(x.name)}">${icon.edit}</button></div>`; }).join("")
         : `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div>
       ${archived.length ? `<h2>Arquivados</h2><div class="list">${archived.map(x => `
         <div class="item"><div class="main"><div class="title">${esc(x.name)}</div><div class="meta">Não aparece na escolha do ponto</div></div>
@@ -159,11 +161,10 @@
     return `
       <header class="top"><p class="eyebrow">Valor da hora e seus dados</p><h1>Ajustes</h1></header>
       <form class="card" data-form="rate">
-        <label class="field-label" for="rate">Valor da hora (R$)</label>
+        <label class="field-label" for="rate">Valor da hora padrão para novos médicos (R$)</label>
         <div class="field-row"><input class="input num" id="rate" inputmode="decimal" value="${C.centsToInput(state.rateCents)}" autocomplete="off">
         <button class="btn btn-primary" style="flex:0 0 auto" type="submit">Salvar</button></div>
-        <p class="note">Hoje: ${C.formatMoney(state.rateCents)} por hora. Vale para as próximas sessões. Cada sessão guarda o valor da hora com que foi feita, e você pode mudá-lo ao editar a sessão.</p>
-        <div class="btn-row"><button class="btn btn-line" type="button" data-act="apply-rate">Aplicar às sessões de ${esc(C.MONTHS[new Date().getMonth()])}</button></div>
+        <p class="note">Cada médico tem o seu valor da hora: mude-o na aba Médicos, tocando no lápis ao lado do nome. Cada sessão guarda o valor com que foi feita.</p>
       </form>
       <section class="card">
         <b>Onde ficam os dados</b>
@@ -229,7 +230,9 @@
         panel.querySelector("#s-dur").textContent = ok ? "Duração " + C.durationText(s.end - s.start) : "—";
         panel.querySelector("#s-val").textContent = ok ? C.formatMoney(C.sessionCents(s)) : "—";
       };
-      panel.addEventListener("input", update); panel.addEventListener("change", update); update();
+      // no formulário (que some com a folha), não no painel (que fica): senão o cálculo velho roda em outras folhas
+      const form = panel.querySelector("form");
+      form.addEventListener("input", update); form.addEventListener("change", update); update();
       panel.querySelector("form").addEventListener("submit", e => {
         e.preventDefault();
         const s = read(), err = s.rateCents === null ? "Valor da hora inválido." : C.checkSession(s), box = panel.querySelector("#s-err");
@@ -246,6 +249,9 @@
       <h3 id="sheet-title">${doc ? "Médico" : "Cadastrar médico"}</h3>
       <form data-form="doctor">
         <div class="field"><label class="field-label" for="d-name">Nome</label><input class="input" id="d-name" maxlength="60" autocomplete="off" autocapitalize="words" value="${esc(doc ? doc.name : "")}" placeholder="Ex.: Dr. Carlos Lima"></div>
+        <div class="field"><label class="field-label" for="d-rate">Valor da hora (R$)</label><input class="input num" id="d-rate" inputmode="decimal" autocomplete="off" value="${C.centsToInput(doc ? doc.rateCents : state.rateCents)}"></div>
+        ${doc ? `<label class="check"><input type="checkbox" id="d-apply"> Usar também nas sessões de ${esc(C.MONTHS[new Date().getMonth()])} deste médico</label>` : ""}
+        <p class="note" style="margin:0 0 14px">O valor novo vale para os próximos turnos. As sessões já feitas guardam o valor com que foram feitas.</p>
         <p class="error" id="d-err" hidden></p>
         <button class="btn btn-primary btn-wide" type="submit">Salvar</button>
         <div class="btn-row">${doc ? `<button class="btn btn-danger" type="button" data-act="archive-doctor" data-id="${doc.id}">Arquivar</button>` : ""}
@@ -255,11 +261,21 @@
       setTimeout(() => input.focus(), 50);
       panel.querySelector("form").addEventListener("submit", e => {
         e.preventDefault();
-        const name = input.value.trim().replace(/\s+/g, " ");
-        if (!name) { const b = panel.querySelector("#d-err"); b.textContent = "Escreva o nome."; b.hidden = false; return; }
-        if (doc) state.doctors.find(d => d.id === doc.id).name = name;
-        else { const d = { id: C.newId(), name, archived: false }; state.doctors.push(d); if (!state.running) state.activeDoctorId = d.id; }
-        save(); closeSheet(); render(); toast(doc ? "Nome salvo" : "Médico cadastrado");
+        const name = input.value.trim().replace(/\s+/g, " "), rate = C.parseMoney(panel.querySelector("#d-rate").value), b = panel.querySelector("#d-err");
+        if (!name) { b.textContent = "Escreva o nome."; b.hidden = false; return; }
+        if (rate === null) { b.textContent = "Valor da hora inválido. Ex.: 62,50"; b.hidden = false; return; }
+        let applied = 0;
+        if (doc) {
+          const d = state.doctors.find(x => x.id === doc.id);
+          d.name = name; d.rateCents = rate;
+          if (panel.querySelector("#d-apply")?.checked) {
+            const now = new Date();
+            for (const s of C.monthSessions(state, now.getFullYear(), now.getMonth(), d.id)) { s.rateCents = rate; applied++; }
+            if (state.running && state.running.doctorId === d.id) state.running.rateCents = rate;
+          }
+        } else { const d = { id: C.newId(), name, archived: false, rateCents: rate }; state.doctors.push(d); if (!state.running) state.activeDoctorId = d.id; }
+        save(); closeSheet(); render();
+        toast(!doc ? "Médico cadastrado" : applied ? `Salvo e aplicado a ${applied} ${applied === 1 ? "sessão" : "sessões"}` : "Médico salvo");
       });
     });
   }
@@ -350,6 +366,7 @@
   let toastTimer;
   function toast(text) {
     const t = $("#toast"); t.textContent = text; t.hidden = false;
+    t.classList.toggle("top", !$("#sheet").hidden);   // com uma folha aberta, o aviso vai para cima e não cobre os botões
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2400);
   }
 
@@ -363,7 +380,7 @@
       const docs = C.activeDoctors(state);
       if (!docs.length) return doctorSheet(null);
       const id = docs.some(d => d.id === state.activeDoctorId) ? state.activeDoctorId : docs[0].id;
-      state.running = { doctorId: id, start: Date.now(), rateCents: state.rateCents };
+      state.running = { doctorId: id, start: Date.now(), rateCents: C.doctorRate(state, id) };
       state.lastClosedId = null;
       save(); render();
     },
@@ -388,7 +405,7 @@
       if (!C.activeDoctors(state).length) return doctorSheet(null);
       const end = Math.floor(Date.now() / 60000) * 60000;
       const docId = ui.tab === "relatorio" && ui.filter ? ui.filter : (state.activeDoctorId || C.activeDoctors(state)[0].id);
-      sessionSheet({ doctorId: docId, start: end - 4 * C.HOUR, end, rateCents: state.rateCents });
+      sessionSheet({ doctorId: docId, start: end - 4 * C.HOUR, end, rateCents: C.doctorRate(state, docId) });
     },
     "edit-session"(el) { const s = state.sessions.find(x => x.id === el.dataset.id); if (s) sessionSheet(Object.assign({}, s)); },
     "delete-session"(el) {
@@ -409,14 +426,6 @@
       ui.y = d.getFullYear(); ui.m = d.getMonth(); render();
     },
     excel(el) { exportExcel(el); },
-    "apply-rate"() {
-      const d = new Date(), list = C.monthSessions(state, d.getFullYear(), d.getMonth());
-      if (!list.length) { toast("Nenhuma sessão neste mês."); return; }
-      if (!confirm(`Usar ${C.formatMoney(state.rateCents)} por hora nas ${list.length} sessões de ${C.MONTHS[d.getMonth()]}?`)) return;
-      list.forEach(s => { s.rateCents = state.rateCents; });
-      if (state.running) state.running.rateCents = state.rateCents;
-      save(); render(); toast("Valor aplicado ao mês");
-    },
     backup() { backup(); },
     wipe() {
       if (!confirm("Apagar TODOS os médicos e sessões deste aparelho?")) return;
@@ -439,8 +448,13 @@
   document.addEventListener("change", e => {
     const t = e.target;
     if (t.id === "doctor-now") {
-      if (state.running) state.running.doctorId = t.value; else state.activeDoctorId = t.value;
+      if (state.running) { state.running.doctorId = t.value; state.running.rateCents = C.doctorRate(state, t.value); }
+      else state.activeDoctorId = t.value;
       save(); render();
+    } else if (t.id === "s-doctor") {
+      // na edição de uma sessão, trocar o médico traz o valor da hora dele
+      const rate = document.getElementById("s-rate");
+      if (rate) { rate.value = C.centsToInput(C.doctorRate(state, t.value)); rate.dispatchEvent(new Event("input", { bubbles: true })); }
     } else if (t.id === "report-filter") { ui.filter = t.value; render(); }
     else if (t.dataset.act === "restore") restore(t);
   });
@@ -448,16 +462,17 @@
     const form = e.target.dataset.form;
     if (form === "add-doctor") {
       e.preventDefault();
-      const input = $("#doctor-name"), name = input.value.trim().replace(/\s+/g, " ");
+      const input = $("#doctor-name"), name = input.value.trim().replace(/\s+/g, " "), rate = C.parseMoney($("#doctor-rate").value);
       if (!name) { input.focus(); return; }
-      const d = { id: C.newId(), name, archived: false };
+      if (rate === null) { toast("Valor da hora inválido. Ex.: 62,50"); return; }
+      const d = { id: C.newId(), name, archived: false, rateCents: rate };
       state.doctors.push(d); if (!state.running && !C.activeDoctors(state).some(x => x.id === state.activeDoctorId && x.id !== d.id)) state.activeDoctorId = d.id;
       save(); render(); toast("Médico cadastrado");
     } else if (form === "rate") {
       e.preventDefault();
       const v = C.parseMoney($("#rate").value);
       if (v === null) { toast("Valor inválido. Ex.: 50,75"); return; }
-      state.rateCents = v; save(); render(); toast("Valor da hora: " + C.formatMoney(v));
+      state.rateCents = v; save(); render(); toast("Padrão para novos médicos: " + C.formatMoney(v));
     }
   });
 
