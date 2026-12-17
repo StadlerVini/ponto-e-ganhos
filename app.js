@@ -34,6 +34,21 @@
     down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   };
 
+  // ---------- Cor de fundo (claro e escuro) ----------
+  const BGS = [
+    { id: "rosa", name: "Rosa", light: "#FFF5F8", dark: "#1E0E15" },
+    { id: "branco", name: "Branco", light: "#FFFFFF", dark: "#141214" },
+    { id: "lilas", name: "Lilás", light: "#F6F1FF", dark: "#16121F" },
+    { id: "azul", name: "Azul", light: "#EFF5FF", dark: "#0E1521" },
+    { id: "menta", name: "Menta", light: "#EDF9F3", dark: "#0D1A15" },
+    { id: "pessego", name: "Pêssego", light: "#FFF2EA", dark: "#1F140F" },
+  ];
+  function applyBg() {
+    const bg = BGS.find(b => b.id === state.bg) || BGS[0];
+    if (bg.id === "rosa") delete document.documentElement.dataset.bg; else document.documentElement.dataset.bg = bg.id;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = /dark/.test(m.media) ? bg.dark : bg.light; });
+  }
+
   // ---------- Contas que a tela usa ----------
   const runningMs = () => state.running ? Math.max(0, Date.now() - state.running.start) : 0;
   const runningCents = () => state.running ? Math.round(runningMs() / C.HOUR * (state.running.rateCents ?? state.rateCents)) : 0;
@@ -54,6 +69,7 @@
 
   // ---------- Telas ----------
   function render() {
+    applyBg();
     document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === ui.tab ? "page" : "false"));
     const html = { ponto: screenPonto, relatorio: screenRelatorio, medicos: screenMedicos, ajustes: screenAjustes }[ui.tab]();
     $("#screen").innerHTML = html;
@@ -166,6 +182,12 @@
         <button class="btn btn-primary" style="flex:0 0 auto" type="submit">Salvar</button></div>
         <p class="note">Cada médico tem o seu valor da hora: mude-o na aba Médicos, tocando no lápis ao lado do nome. Cada sessão guarda o valor com que foi feita.</p>
       </form>
+      <section class="card">
+        <b>Cor de fundo</b>
+        <div class="swatches">${BGS.map(b => { const on = (BGS.find(x => x.id === state.bg) || BGS[0]).id === b.id; return `
+          <button class="swatch ${on ? "on" : ""}" data-act="bg" data-id="${b.id}" aria-pressed="${on}">
+            <span style="--l:${b.light};--d:${b.dark}">${on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ""}</span>${b.name}</button>`; }).join("")}</div>
+      </section>
       <section class="card">
         <b>Onde ficam os dados</b>
         <p class="note">Tudo fica salvo só neste aparelho, no armazenamento deste app. Nada é enviado pela internet. Se apagar o app ou os dados do Safari, os registros se perdem. Faça uma cópia de segurança de vez em quando.</p>
@@ -427,6 +449,7 @@
     },
     excel(el) { exportExcel(el); },
     backup() { backup(); },
+    bg(el) { state.bg = el.dataset.id; save(); render(); },
     wipe() {
       if (!confirm("Apagar TODOS os médicos e sessões deste aparelho?")) return;
       if (!confirm("Tem certeza? Isso não pode ser desfeito.")) return;
