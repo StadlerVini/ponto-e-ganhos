@@ -62,7 +62,7 @@ h3 { margin: 0 0 16px; font-size: 22px; }
   background: var(--surface);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(194, 48, 107, 0.06);
+  box-shadow: 0 1px 0 var(--line), 0 8px 24px color-mix(in srgb, var(--primary) 7%, transparent);
   margin-bottom: 14px;
 }
 .card.flat { box-shadow: none; border: 1px solid var(--line); }
@@ -185,7 +185,7 @@ h3 { margin: 0 0 16px; font-size: 22px; }
 
 /* Folha de baixo (edição) */
 .sheet { position: fixed; inset: 0; z-index: 20; }
-.sheet-backdrop { position: absolute; inset: 0; background: rgba(30, 8, 18, 0.45); animation: fade 0.2s ease; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); animation: fade 0.2s ease; }
 .sheet-panel {
   position: absolute; left: 0; right: 0; bottom: 0;
   max-width: 560px; margin: 0 auto;
@@ -219,23 +219,11 @@ h3 { margin: 0 0 16px; font-size: 22px; }
 .toast { pointer-events: none; }
 .toast.top { bottom: auto; top: calc(env(safe-area-inset-top) + 12px); }
 
-/* Cor de fundo escolhida em Ajustes (o rosa é o padrão, em :root) */
-:root[data-bg="branco"] { --bg: #FFFFFF; }
-:root[data-bg="lilas"] { --bg: #F6F1FF; }
-:root[data-bg="azul"] { --bg: #EFF5FF; }
-:root[data-bg="menta"] { --bg: #EDF9F3; }
-:root[data-bg="pessego"] { --bg: #FFF2EA; }
-@media (prefers-color-scheme: dark) {
-  :root[data-bg="branco"] { --bg: #141214; --surface: #221E21; }
-  :root[data-bg="lilas"] { --bg: #16121F; --surface: #241D31; }
-  :root[data-bg="azul"] { --bg: #0E1521; --surface: #1B2433; }
-  :root[data-bg="menta"] { --bg: #0D1A15; --surface: #182A22; }
-  :root[data-bg="pessego"] { --bg: #1F140F; --surface: #2E2019; }
-}
+/* Escolha de tema em Ajustes: cada amostra mostra o fundo e a cor principal do tema */
 .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin-top: 14px; }
 .swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; font-size: 14px; color: var(--muted); }
-.swatch span { width: 48px; height: 48px; border-radius: 50%; background: var(--l); border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--primary); }
-.swatch span svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.swatch span { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--l1) 50%, var(--l2) 50%); border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.swatch span svg { width: 22px; height: 22px; fill: none; stroke: #FFFFFF; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6)); }
 .swatch.on { color: var(--ink); font-weight: 700; }
 .swatch.on span { outline: 3px solid var(--primary); outline-offset: 2px; }
-@media (prefers-color-scheme: dark) { .swatch span { background: var(--d); } }
+@media (prefers-color-scheme: dark) { .swatch span { background: linear-gradient(135deg, var(--d1) 50%, var(--d2) 50%); } }

@@ -34,20 +34,16 @@
     down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   };
 
-  // ---------- Cor de fundo (claro e escuro) ----------
-  const BGS = [
-    { id: "rosa", name: "Rosa", light: "#FFF5F8", dark: "#1E0E15" },
-    { id: "branco", name: "Branco", light: "#FFFFFF", dark: "#141214" },
-    { id: "lilas", name: "Lilás", light: "#F6F1FF", dark: "#16121F" },
-    { id: "azul", name: "Azul", light: "#EFF5FF", dark: "#0E1521" },
-    { id: "menta", name: "Menta", light: "#EDF9F3", dark: "#0D1A15" },
-    { id: "pessego", name: "Pêssego", light: "#FFF2EA", dark: "#1F140F" },
-  ];
-  function applyBg() {
-    const bg = BGS.find(b => b.id === state.bg) || BGS[0];
-    if (bg.id === "rosa") delete document.documentElement.dataset.bg; else document.documentElement.dataset.bg = bg.id;
-    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = /dark/.test(m.media) ? bg.dark : bg.light; });
+  // ---------- Tema de cor: muda o app inteiro (claro e escuro) ----------
+  const VARS = { bg: "--bg", surface: "--surface", soft: "--soft", line: "--line", ink: "--ink", muted: "--muted", primary: "--primary", primaryInk: "--primary-ink" };
+  const darkMode = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : { matches: false };
+  function applyTheme() {
+    const t = window.Themes.themeOf(state.bg), c = darkMode.matches ? t.dark : t.light, root = document.documentElement.style;
+    for (const k in VARS) root.setProperty(VARS[k], c[k]);
+    root.setProperty("--primary-soft", c.soft);
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = /dark/.test(m.media) ? t.dark.bg : t.light.bg; });
   }
+  if (darkMode.addEventListener) darkMode.addEventListener("change", applyTheme);
 
   // ---------- Contas que a tela usa ----------
   const runningMs = () => state.running ? Math.max(0, Date.now() - state.running.start) : 0;
@@ -69,7 +65,7 @@
 
   // ---------- Telas ----------
   function render() {
-    applyBg();
+    applyTheme();
     document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === ui.tab ? "page" : "false"));
     const html = { ponto: screenPonto, relatorio: screenRelatorio, medicos: screenMedicos, ajustes: screenAjustes }[ui.tab]();
     $("#screen").innerHTML = html;
@@ -183,10 +179,10 @@
         <p class="note">Cada médico tem o seu valor da hora: mude-o na aba Médicos, tocando no lápis ao lado do nome. Cada sessão guarda o valor com que foi feita.</p>
       </form>
       <section class="card">
-        <b>Cor de fundo</b>
-        <div class="swatches">${BGS.map(b => { const on = (BGS.find(x => x.id === state.bg) || BGS[0]).id === b.id; return `
-          <button class="swatch ${on ? "on" : ""}" data-act="bg" data-id="${b.id}" aria-pressed="${on}">
-            <span style="--l:${b.light};--d:${b.dark}">${on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ""}</span>${b.name}</button>`; }).join("")}</div>
+        <b>Cor do app</b>
+        <div class="swatches">${window.Themes.THEMES.map(t => { const on = window.Themes.themeOf(state.bg).id === t.id; return `
+          <button class="swatch ${on ? "on" : ""}" data-act="bg" data-id="${t.id}" aria-pressed="${on}" aria-label="Tema ${t.name}">
+            <span style="--l1:${t.light.bg};--l2:${t.light.primary};--d1:${t.dark.bg};--d2:${t.dark.primary}">${on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ""}</span>${t.name}</button>`; }).join("")}</div>
       </section>
       <section class="card">
         <b>Onde ficam os dados</b>
@@ -362,7 +358,7 @@
       if (btn) { btn.disabled = true; btn.textContent = "Gerando planilha…"; }
       if (!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
       const report = C.monthReport(state, ui.y, ui.m, ui.filter || null), who = ui.filter ? C.doctorName(state, ui.filter) : "";
-      const wb = window.buildWorkbook(window.ExcelJS, C, state, report, who);
+      const wb = window.buildWorkbook(window.ExcelJS, C, state, report, who, window.Themes.sheetColors(state.bg));
       const buf = await wb.xlsx.writeBuffer();
       await deliver(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), window.workbookFileName(report, who));
     } catch (e) { toast("Não consegui gerar a planilha."); console.error(e); }

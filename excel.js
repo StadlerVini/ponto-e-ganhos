@@ -1,52 +1,58 @@
 /* Ponto e Ganhos — planilha Excel formatada do mês (ExcelJS).
-   No navegador: window.buildWorkbook(ExcelJS, Core, state, report, filterName).
+   No navegador: window.buildWorkbook(ExcelJS, Core, state, report, filterName, cores do tema).
    No Node (testes): require("./excel.js")(...) com o mesmo formato. */
 (function (root) {
   "use strict";
 
-  const PINK = "FFC2306B", PINK_SOFT = "FFFDEEF4", LINE = "FFF2CADA", INK = "FF3A0F22", WHITE = "FFFFFFFF";
+  // Cores padrão (rosa); o app manda as do tema escolhido (themes.js: sheetColors)
+  const DEFAULT_COLORS = { accent: "FFC2306B", zebra: "FFFDEEF4", line: "FFF2CADA", ink: "FF3A0F22", muted: "FF8A5A6E", onAccent: "FFFFFFFF" };
   const MONEY = '"R$" #,##0.00', HOURS = "[h]:mm", DATE = "dd/mm/yyyy", STAMP = "dd/mm/yyyy hh:mm";
 
   // O Excel não tem fuso: grava a hora local como se fosse UTC, para ler 08:00 como 08:00.
   const asExcel = ms => { const d = new Date(ms); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds())); };
   const asExcelDay = ms => { const d = new Date(ms); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
-  const border = { top: { style: "thin", color: { argb: LINE } }, bottom: { style: "thin", color: { argb: LINE } }, left: { style: "thin", color: { argb: LINE } }, right: { style: "thin", color: { argb: LINE } } };
 
-  function header(row) {
-    row.height = 34;
-    row.eachCell(c => {
-      c.font = { bold: true, color: { argb: WHITE } };
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK } };
-      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-      c.border = border;
-    });
-  }
-  function body(row, zebra) {
-    row.eachCell({ includeEmpty: true }, c => {
-      c.border = border;
-      c.font = { color: { argb: INK } };
-      if (zebra) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK_SOFT } };
-      c.alignment = Object.assign({ vertical: "middle" }, c.alignment || {});
-    });
-  }
-  function totals(row) {
-    row.height = 20;
-    row.eachCell({ includeEmpty: true }, c => {
-      c.font = { bold: true, color: { argb: INK } };
-      c.border = Object.assign({}, border, { top: { style: "medium", color: { argb: PINK } } });
-    });
-  }
-  function titleBlock(ws, title, lines, width) {
-    ws.mergeCells(1, 1, 1, width);
-    const t = ws.getCell(1, 1);
-    t.value = title;
-    t.font = { bold: true, size: 16, color: { argb: PINK } };
-    t.alignment = { vertical: "middle" };
-    ws.getRow(1).height = 28;
-    lines.forEach((text, i) => { const c = ws.getCell(2 + i, 1); c.value = text; c.font = { color: { argb: "FF8A5A6E" } }; });
+  function styles(col) {
+    const side = { style: "thin", color: { argb: col.line } }, border = { top: side, bottom: side, left: side, right: side };
+    return {
+      header(row) {
+        row.height = 34;
+        row.eachCell(c => {
+          c.font = { bold: true, color: { argb: col.onAccent } };
+          c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: col.accent } };
+          c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+          c.border = border;
+        });
+      },
+      body(row, zebra) {
+        row.eachCell({ includeEmpty: true }, c => {
+          c.border = border;
+          c.font = { color: { argb: col.ink } };
+          if (zebra) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: col.zebra } };
+          c.alignment = Object.assign({ vertical: "middle" }, c.alignment || {});
+        });
+      },
+      totals(row) {
+        row.height = 20;
+        row.eachCell({ includeEmpty: true }, c => {
+          c.font = { bold: true, color: { argb: col.ink } };
+          c.border = Object.assign({}, border, { top: { style: "medium", color: { argb: col.accent } } });
+        });
+      },
+      titleBlock(ws, title, lines, width) {
+        ws.mergeCells(1, 1, 1, width);
+        const t = ws.getCell(1, 1);
+        t.value = title;
+        t.font = { bold: true, size: 16, color: { argb: col.accent } };
+        t.alignment = { vertical: "middle" };
+        ws.getRow(1).height = 28;
+        lines.forEach((text, i) => { const c = ws.getCell(2 + i, 1); c.value = text; c.font = { color: { argb: col.muted } }; });
+      },
+    };
   }
 
-  function buildWorkbook(ExcelJS, Core, state, report, filterName) {
+  function buildWorkbook(ExcelJS, Core, state, report, filterName, colors) {
+    const { header, body, totals, titleBlock } = styles(Object.assign({}, DEFAULT_COLORS, colors || {}));
     const wb = new ExcelJS.Workbook();
     wb.creator = "Ponto e Ganhos";
     wb.created = new Date();
